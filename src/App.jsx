@@ -16,44 +16,84 @@ function inline(text) {
 }
 
 function renderMarkdown(md) {
-  const blocks = md.split(/\n{2,}/)
+  const lines = md.split('\n')
   const out = []
-  for (const raw of blocks) {
-    const block = raw.trim()
-    if (!block) continue
-    if (/^```/.test(block)) {
-      const body = block.replace(/^```[a-z]*\n?/, '').replace(/```$/, '')
-      out.push(`<pre><code>${escapeHtml(body)}</code></pre>`)
-      continue
+  let list = null
+  let para = []
+  let code = null
+
+  const flushPara = () => {
+    if (para.length) {
+      out.push(`<p>${inline(para.join(' ').trim())}</p>`)
+      para = []
     }
-    if (/^###\s/.test(block)) {
-      out.push(`<h4>${inline(block.replace(/^###\s/, ''))}</h4>`)
-      continue
-    }
-    if (/^##\s/.test(block)) {
-      out.push(`<h3>${inline(block.replace(/^##\s/, ''))}</h3>`)
-      continue
-    }
-    if (/^#\s/.test(block)) {
-      out.push(`<h2>${inline(block.replace(/^#\s/, ''))}</h2>`)
-      continue
-    }
-    if (/^(-|\*)\s/.test(block)) {
-      const items = block.split('\n').map(l => l.replace(/^(-|\*)\s+/, '')).filter(Boolean)
-      out.push(`<ul>${items.map(i => `<li>${inline(i)}</li>`).join('')}</ul>`)
-      continue
-    }
-    if (/^\d+\.\s/.test(block)) {
-      const items = block.split('\n').map(l => l.replace(/^\d+\.\s+/, '')).filter(Boolean)
-      out.push(`<ol>${items.map(i => `<li>${inline(i)}</li>`).join('')}</ol>`)
-      continue
-    }
-    if (/^>/.test(block)) {
-      out.push(`<blockquote>${inline(block.replace(/^>\s?/gm, ''))}</blockquote>`)
-      continue
-    }
-    out.push(`<p>${inline(block).replace(/\n/g, '<br/>')}</p>`)
   }
+  const flushList = () => {
+    if (list) {
+      const tag = list.ordered ? 'ol' : 'ul'
+      out.push(`<${tag}>${list.items.map((i) => `<li>${inline(i)}</li>`).join('')}</${tag}>`)
+      list = null
+    }
+  }
+  const flushAll = () => {
+    flushPara()
+    flushList()
+  }
+
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, '')
+
+    // fenced code
+    if (/^```/.test(line)) {
+      if (code === null) {
+        flushAll()
+        code = []
+      } else {
+        out.push(`<pre><code>${escapeHtml(code.join('\n'))}</code></pre>`)
+        code = null
+      }
+      continue
+    }
+    if (code !== null) {
+      code.push(raw)
+      continue
+    }
+
+    if (!line.trim()) { flushAll(); continue }
+
+    const heading = line.match(/^(#{1,6})\s+(.*)$/)
+    if (heading) {
+      flushAll()
+      const level = Math.min(heading[1].length + 1, 4) // # -> h2, ## -> h3, ### -> h4
+      out.push(`<h${level}>${inline(heading[2])}</h${level}>`)
+      continue
+    }
+
+    if (/^>/.test(line)) {
+      flushAll()
+      out.push(`<blockquote>${inline(line.replace(/^>\s?/, ''))}</blockquote>`)
+      continue
+    }
+
+    if (/^\s*(-|\*)\s+/.test(line)) {
+      flushPara()
+      if (!list || list.ordered) { flushList(); list = { ordered: false, items: [] } }
+      list.items.push(line.replace(/^\s*(-|\*)\s+/, ''))
+      continue
+    }
+
+    if (/^\s*\d+\.\s+/.test(line)) {
+      flushPara()
+      if (!list || !list.ordered) { flushList(); list = { ordered: true, items: [] } }
+      list.items.push(line.replace(/^\s*\d+\.\s+/, ''))
+      continue
+    }
+
+    // plain text; a new paragraph starts after a blank line (already flushed)
+    if (list) flushList()
+    para.push(line.trim())
+  }
+  flushAll()
   return out.join('\n')
 }
 
