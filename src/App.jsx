@@ -1,310 +1,430 @@
 import { useState, useEffect, useMemo } from 'react'
 import './App.css'
 
+/* ------------------------------------------------------------------ markdown */
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function inline(text) {
+  return escapeHtml(text)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+}
+
+function renderMarkdown(md) {
+  const blocks = md.split(/\n{2,}/)
+  const out = []
+  for (const raw of blocks) {
+    const block = raw.trim()
+    if (!block) continue
+    if (/^```/.test(block)) {
+      const body = block.replace(/^```[a-z]*\n?/, '').replace(/```$/, '')
+      out.push(`<pre><code>${escapeHtml(body)}</code></pre>`)
+      continue
+    }
+    if (/^###\s/.test(block)) {
+      out.push(`<h4>${inline(block.replace(/^###\s/, ''))}</h4>`)
+      continue
+    }
+    if (/^##\s/.test(block)) {
+      out.push(`<h3>${inline(block.replace(/^##\s/, ''))}</h3>`)
+      continue
+    }
+    if (/^#\s/.test(block)) {
+      out.push(`<h2>${inline(block.replace(/^#\s/, ''))}</h2>`)
+      continue
+    }
+    if (/^(-|\*)\s/.test(block)) {
+      const items = block.split('\n').map(l => l.replace(/^(-|\*)\s+/, '')).filter(Boolean)
+      out.push(`<ul>${items.map(i => `<li>${inline(i)}</li>`).join('')}</ul>`)
+      continue
+    }
+    if (/^\d+\.\s/.test(block)) {
+      const items = block.split('\n').map(l => l.replace(/^\d+\.\s+/, '')).filter(Boolean)
+      out.push(`<ol>${items.map(i => `<li>${inline(i)}</li>`).join('')}</ol>`)
+      continue
+    }
+    if (/^>/.test(block)) {
+      out.push(`<blockquote>${inline(block.replace(/^>\s?/gm, ''))}</blockquote>`)
+      continue
+    }
+    out.push(`<p>${inline(block).replace(/\n/g, '<br/>')}</p>`)
+  }
+  return out.join('\n')
+}
+
+/* -------------------------------------------------------------------- helpers */
+
+function domainOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+function prettyDate(iso) {
+  try {
+    return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+  } catch {
+    return iso
+  }
+}
+
+const VERDICT_CLASS = { adopt: 'v-adopt', watch: 'v-watch', skip: 'v-skip' }
+
+/* ------------------------------------------------------------------------ app */
+
 function App() {
   const [links, setLinks] = useState([])
-  const [search, setSearch] = useState('')
+  const [bytes, setBytes] = useState([])
   const [loading, setLoading] = useState(true)
-  const [expandedStats, setExpandedStats] = useState(false)
+  const [tab, setTab] = useState('library')
+  const [search, setSearch] = useState('')
+  const [activeTag, setActiveTag] = useState(null)
+  const [openByte, setOpenByte] = useState(null)
+  const [byteBody, setByteBody] = useState('')
 
   useEffect(() => {
-    loadLinks()
+    loadAll()
   }, [])
 
-  // Calculate stats from links
-  const stats = useMemo(() => {
-    const totalLinks = links.length
-    const uniqueDates = new Set(links.map(l => l.date)).size
-    const avgPerDay = uniqueDates > 0 ? (totalLinks / uniqueDates).toFixed(1) : 0
-    
-    // Links by date (last 14 days)
-    const linksByDate = links.reduce((acc, link) => {
-      acc[link.date] = (acc[link.date] || 0) + 1
-      return acc
-    }, {})
-    
-    // Get last 14 days sorted
-    const sortedDates = Object.keys(linksByDate)
-      .sort((a, b) => new Date(b) - new Date(a))
-      .slice(0, 14)
-    
-    // Calculate avg excluding empty days
-    const counts = Object.values(linksByDate)
-    const avgCount = counts.length > 0 
-      ? (counts.reduce((a, b) => a + b, 0) / counts.length).toFixed(1)
-      : 0
-    
-    // Find outliers (>2x avg or <0.5x avg)
-    const outliers = sortedDates.filter(date => {
-      const count = linksByDate[date]
-      return count > avgCount * 2 || count < avgCount * 0.5
-    })
-    
-    return {
-      totalLinks,
-      uniqueDates,
-      avgPerDay,
-      linksByDate,
-      sortedDates,
-      avgCount,
-      outliers
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
+        e.preventDefault()
+        document.getElementById('lv-search')?.focus()
+      }
     }
-  }, [links])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  async function loadAll() {
+    await Promise.all([loadLinks(), loadBytes()])
+    setLoading(false)
+  }
 
   async function loadLinks() {
     try {
-      const response = await fetch('/links/manifest.json')
-      if (response.ok) {
-        const files = await response.json()
-        await loadFromFiles(files)
-        return
-      }
-    } catch (e) {}
-    await loadFromDates()
-  }
-
-  async function loadFromFiles(files) {
-    // Fetch all files in parallel for much faster loading
-    const filePromises = files.map(async (file) => {
-      try {
-        const response = await fetch(`/links/${file}`)
-        if (response.ok) {
-          const text = await response.text()
-          const date = file.replace('.md', '')
-          const parsed = parseMarkdownLinks(text, date)
-          return parsed.map(link => ({ ...link, date }))
-        }
-      } catch (e) {}
-      return []
-    })
-    
-    const results = await Promise.all(filePromises)
-    const allLinks = results.flat()
-    
-    setLinks(allLinks.sort((a, b) => new Date(b.date) - new Date(a.date)))
-    setLoading(false)
-  }
-
-  async function loadFromDates() {
-    const allLinks = []
-    
-    for (let i = 0; i < 30; i++) {
-      const date = new Date()
-      date.setDate(date.getDate() - i)
-      const dateStr = date.toISOString().split('T')[0]
-      try {
-        const response = await fetch(`/links/${dateStr}.md`)
-        if (response.ok) {
-          const text = await response.text()
-          const parsed = parseMarkdownLinks(text, dateStr)
-          allLinks.push(...parsed.map(link => ({ ...link, date: dateStr })))
-        }
-      } catch (e) {}
+      const res = await fetch('/links/manifest.json')
+      if (!res.ok) throw new Error('no manifest')
+      const files = await res.json()
+      const results = await Promise.all(
+        files.map(async (file) => {
+          try {
+            const r = await fetch(`/links/${file}`)
+            if (!r.ok) return []
+            const text = await r.text()
+            const date = file.replace('.md', '')
+            return parseMarkdownLinks(text, date).map((l) => ({ ...l, date }))
+          } catch {
+            return []
+          }
+        })
+      )
+      const all = results.flat().sort((a, b) => (a.date < b.date ? 1 : -1))
+      setLinks(all)
+    } catch {
+      setLinks([])
     }
-    
-    setLinks(allLinks.sort((a, b) => new Date(b.date) - new Date(a.date)))
-    setLoading(false)
+  }
+
+  async function loadBytes() {
+    try {
+      const res = await fetch('/bytes/manifest.json')
+      if (!res.ok) throw new Error('no bytes yet')
+      const list = await res.json()
+      setBytes(list)
+    } catch {
+      setBytes([])
+    }
   }
 
   function parseMarkdownLinks(text, date) {
-    const links = []
-    const lines = text.split('\n')
-    
-    for (const line of lines) {
-      // Parse checkbox format: - [ ] [Title](URL) - Description
-      // or: - [x] [Title](URL) - Description
-      const checkboxMatch = line.match(/^-\s*\[[\sx]\]\s*\[([^\]]+)\]\(([^)]+)\)(?:\s+-\s+(.+))?$/i)
-      if (checkboxMatch) {
-        links.push({
-          title: checkboxMatch[1].trim(),
-          url: checkboxMatch[2].trim(),
-          desc: checkboxMatch[3] ? checkboxMatch[3].trim() : '',
-          date: date
-        })
-        continue
-      }
-      
-      // Also support plain markdown links: [Title](URL)
-      const plainMatch = line.match(/^-\s*\[([^\]]+)\]\(([^)]+)\)(?:\s+-\s+(.+))?$/i)
-      if (plainMatch) {
-        links.push({
-          title: plainMatch[1].trim(),
-          url: plainMatch[2].trim(),
-          desc: plainMatch[3] ? plainMatch[3].trim() : '',
-          date: date
-        })
-        continue
-      }
-      
-      // Legacy format support (for backwards compatibility)
-      const legacyMatch = line.match(/^-\s*\[?\s*\]?\s*\[([^\]]+)\]\(([^)]+)\)(?:\s+-\s+(.+))?$/i)
-      if (legacyMatch) {
-        links.push({
-          title: legacyMatch[1].trim(),
-          url: legacyMatch[2].trim(),
-          desc: legacyMatch[3] ? legacyMatch[3].trim() : '',
-          date: date
-        })
+    const out = []
+    for (const line of text.split('\n')) {
+      const m = line.match(/^-\s*\[[\sx]\]\s*\[([^\]]+)\]\(([^)]+)\)(?:\s+-\s+(.+))?$/i)
+        || line.match(/^-\s*\[([^\]]+)\]\(([^)]+)\)(?:\s+-\s+(.+))?$/i)
+      if (m) {
+        out.push({ title: m[1].trim(), url: m[2].trim(), desc: m[3] ? m[3].trim() : '', done: /\[x\]/i.test(line) })
       }
     }
-    
-    return links
+    return out
   }
 
-  const filteredLinks = links.filter(link => {
-    const q = search.toLowerCase()
-    return (
-      link.title?.toLowerCase().includes(q) ||
-      link.url?.toLowerCase().includes(q) ||
-      (link.desc && link.desc.toLowerCase().includes(q)) ||
-      (link.topic && link.topic.toLowerCase().includes(q))
+  async function openByteDetail(byte) {
+    setOpenByte(byte)
+    setByteBody('')
+    try {
+      const res = await fetch(`/bytes/${byte.file}`)
+      const text = await res.text()
+      setByteBody(text.replace(/^---[\s\S]*?---\s*/, ''))
+    } catch {
+      setByteBody('_Could not load this note._')
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const allTags = useMemo(() => {
+    const set = new Set()
+    bytes.forEach((b) => (b.tags || []).forEach((t) => set.add(t)))
+    return [...set].sort()
+  }, [bytes])
+
+  const filteredLinks = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return links
+    return links.filter(
+      (l) =>
+        l.title.toLowerCase().includes(q) ||
+        l.desc.toLowerCase().includes(q) ||
+        domainOf(l.url).toLowerCase().includes(q)
     )
-  })
+  }, [links, search])
 
-  const formatDate = (dateStr) => {
-    const date = new Date(dateStr)
-    return date.toLocaleDateString('en-US', { 
-      month: 'short', 
-      day: 'numeric'
+  const groupedLinks = useMemo(() => {
+    const map = new Map()
+    filteredLinks.forEach((l) => {
+      if (!map.has(l.date)) map.set(l.date, [])
+      map.get(l.date).push(l)
     })
+    return [...map.entries()]
+  }, [filteredLinks])
+
+  const filteredBytes = useMemo(() => {
+    let list = bytes
+    if (activeTag) list = list.filter((b) => (b.tags || []).includes(activeTag))
+    const q = search.trim().toLowerCase()
+    if (q) {
+      list = list.filter(
+        (b) =>
+          b.title.toLowerCase().includes(q) ||
+          (b.summary || '').toLowerCase().includes(q) ||
+          (b.tags || []).join(' ').toLowerCase().includes(q)
+      )
+    }
+    return list
+  }, [bytes, activeTag, search])
+
+  const stats = useMemo(() => {
+    const domains = new Set(links.map((l) => domainOf(l.url)))
+    return {
+      links: links.length,
+      domains: domains.size,
+      bytes: bytes.length,
+      tried: bytes.filter((b) => b.hands_on).length,
+    }
+  }, [links, bytes])
+
+  /* -------------------------------------------------------------------- views */
+
+  function Header() {
+    return (
+      <header className="topbar">
+        <div className="shell topbar-inner">
+          <div className="brand">
+            <span className="mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <path d="M6 4h9l3 3v13H6z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+                <path d="M9 9h6M9 12.5h6M9 16h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            </span>
+            <span className="brand-name">LinkVault</span>
+            <span className="brand-sep">/</span>
+            <span className="brand-sub">learning library</span>
+          </div>
+          <nav className="tabs">
+            <button className={tab === 'library' ? 'tab on' : 'tab'} onClick={() => { setTab('library'); setOpenByte(null) }}>
+              Library <span className="count">{stats.links}</span>
+            </button>
+            <button className={tab === 'research' ? 'tab on' : 'tab'} onClick={() => { setTab('research'); setOpenByte(null) }}>
+              Research <span className="count">{stats.bytes}</span>
+            </button>
+          </nav>
+        </div>
+      </header>
+    )
   }
 
-  const isToday = (dateStr) => {
-    const today = new Date().toISOString().split('T')[0]
-    return dateStr === today
+  function Hero() {
+    return (
+      <section className="hero">
+        <div className="shell">
+          <div className="eyebrow">Everything worth keeping, in one place</div>
+          <h1>
+            Links go in.
+            <br />
+            <span className="muted">Research comes out.</span>
+          </h1>
+          <p className="lede">
+            Every link is a bookmark. The ones worth understanding get read, run locally, written up as a note, and only
+            then handed to you as something you can follow.
+          </p>
+          <div className="statrow">
+            <div className="stat"><b>{stats.links}</b><span>links saved</span></div>
+            <div className="stat"><b>{stats.domains}</b><span>sources</span></div>
+            <div className={stats.bytes ? 'stat' : 'stat zero'}><b>{stats.bytes}</b><span>research notes</span></div>
+            <div className={stats.tried ? 'stat' : 'stat zero'}><b>{stats.tried}</b><span>actually run</span></div>
+          </div>
+        </div>
+      </section>
+    )
   }
 
-  const isYesterday = (dateStr) => {
-    const yesterday = new Date()
-    yesterday.setDate(yesterday.getDate() - 1)
-    return dateStr === yesterday.toISOString().split('T')[0]
+  function SearchBar() {
+    return (
+      <div className="shell toolbar">
+        <div className="searchwrap">
+          <svg className="searchicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M10.4 10.4L14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+          <input
+            id="lv-search"
+            className="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={tab === 'library' ? 'Search links, descriptions, domains…' : 'Search notes and tags…'}
+          />
+          <kbd className="kbd">/</kbd>
+        </div>
+        {tab === 'research' && allTags.length > 0 && (
+          <div className="chips">
+            <button className={!activeTag ? 'chip on' : 'chip'} onClick={() => setActiveTag(null)}>All</button>
+            {allTags.map((t) => (
+              <button key={t} className={activeTag === t ? 'chip on' : 'chip'} onClick={() => setActiveTag(activeTag === t ? null : t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  function Library() {
+    if (loading) return <div className="shell empty">Loading the library…</div>
+    if (!filteredLinks.length) return <div className="shell empty">Nothing matches that search.</div>
+
+    return (
+      <div className="shell">
+        {groupedLinks.map(([date, items]) => (
+          <section key={date} className="dayblock">
+            <div className="dayhead">
+              <span className="day">{prettyDate(date)}</span>
+              <span className="daycount">{items.length} {items.length === 1 ? 'link' : 'links'}</span>
+            </div>
+            <div className="cards">
+              {items.map((l) => (
+                <article key={l.url + l.title} className="card link">
+                  <div className="card-main">
+                    <a className="card-title" href={l.url} target="_blank" rel="noreferrer">{l.title}</a>
+                    {l.desc && <p className="card-desc">{l.desc}</p>}
+                  </div>
+                  <div className="card-foot">
+                    <span className="pill">{domainOf(l.url)}</span>
+                    {l.done ? <span className="pill done">read</span> : <span className="pill queued">queued</span>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    )
+  }
+
+  function Research() {
+    if (openByte) return <ByteReader />
+
+    if (loading) return <div className="shell empty">Loading notes…</div>
+    if (!bytes.length) {
+      return (
+        <div className="shell empty">
+          <b>No research notes yet.</b>
+          <p>The research agent writes them here as it finishes each one. Send a link and it gets queued.</p>
+        </div>
+      )
+    }
+    if (!filteredBytes.length) return <div className="shell empty">No note matches that filter.</div>
+
+    return (
+      <div className="shell">
+        <div className="cards research-grid">
+          {filteredBytes.map((b) => (
+            <article key={b.file} className="card note" onClick={() => openByteDetail(b)}>
+              <div className="note-top">
+                <span className={`verdict ${VERDICT_CLASS[b.verdict] || 'v-watch'}`}>{b.verdict || 'note'}</span>
+                {b.hands_on ? <span className="pill run">run locally</span> : <span className="pill">read only</span>}
+              </div>
+              <h3>{b.title}</h3>
+              {b.summary && <p className="card-desc">{b.summary}</p>}
+              <div className="card-foot">
+                <span className="pill">{b.type || 'note'}</span>
+                {(b.tags || []).slice(0, 3).map((t) => (
+                  <span key={t} className="pill ghost">#{t}</span>
+                ))}
+                <span className="readmore">Read →</span>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  function ByteReader() {
+    return (
+      <div className="shell">
+        <button className="back" onClick={() => { setOpenByte(null); setByteBody('') }}>← Back to research</button>
+        <article className="reader">
+          <div className="note-top">
+            <span className={`verdict ${VERDICT_CLASS[openByte.verdict] || 'v-watch'}`}>{openByte.verdict || 'note'}</span>
+            {openByte.hands_on ? <span className="pill run">run locally</span> : <span className="pill">read only</span>}
+            {openByte.date && <span className="pill ghost">{prettyDate(openByte.date)}</span>}
+          </div>
+          <h1>{openByte.title}</h1>
+          <div className="reader-meta">
+            {(openByte.tags || []).map((t) => (
+              <span key={t} className="pill ghost">#{t}</span>
+            ))}
+            {openByte.url && (
+              <a className="pill src" href={openByte.url} target="_blank" rel="noreferrer">
+                {domainOf(openByte.url)} ↗
+              </a>
+            )}
+          </div>
+          {byteBody ? (
+            <div className="prose" dangerouslySetInnerHTML={{ __html: renderMarkdown(byteBody) }} />
+          ) : (
+            <p className="empty">Loading…</p>
+          )}
+        </article>
+      </div>
+    )
   }
 
   return (
     <div className="app">
-      <header className="header">
-        <h1>Link<span>Vault</span></h1>
-        <p>Your personal link collection</p>
-      </header>
-
-      {/* Stats Widget */}
-      {!loading && links.length > 0 && (
-        <div className="stats-widget">
-          <div className="stats-header" onClick={() => setExpandedStats(!expandedStats)}>
-            <div className="stats-summary">
-              <div className="stat-item total">
-                <span className="stat-value">{stats.totalLinks}</span>
-                <span className="stat-label">Total Links</span>
-              </div>
-              <div className="stat-item">
-                <span className="stat-value">{stats.uniqueDates}</span>
-                <span className="stat-label">Days with Links</span>
-              </div>
-              <div className="stat-item">
-                <span className="stat-value">{stats.avgPerDay}</span>
-                <span className="stat-label">Avg/Day</span>
-              </div>
-              {stats.outliers.length > 0 && (
-                <div className="stat-item warning">
-                  <span className="stat-value">{stats.outliers.length}</span>
-                  <span className="stat-label">Unusual Days</span>
-                </div>
-              )}
-            </div>
-            <button className="stats-toggle">
-              {expandedStats ? '▼' : '▶'}
-            </button>
-          </div>
-
-          {expandedStats && (
-            <div className="stats-detail">
-              <p className="stats-info">
-                Daily breakdown (last 14 days with links). 
-                <span className="outlier-hint">Yellow = 2x above avg, Red = below 50% of avg</span>
-              </p>
-              <div className="daily-breakdown">
-                {stats.sortedDates.map(date => {
-                  const count = stats.linksByDate[date]
-                  const isHigh = count > stats.avgCount * 2
-                  const isLow = count < stats.avgCount * 0.5
-                  const dayLabel = isToday(date) ? 'Today' : isYesterday(date) ? 'Yesterday' : formatDate(date)
-                  
-                  return (
-                    <div 
-                      key={date} 
-                      className={`day-stat ${isHigh ? 'high' : ''} ${isLow ? 'low' : ''}`}
-                    >
-                      <div className="day-info">
-                        <span className="day-date">{dayLabel}</span>
-                        <span className="day-count">{count} links</span>
-                      </div>
-                      <div className="day-bar-container">
-                        <div 
-                          className="day-bar"
-                          style={{ 
-                            width: `${Math.min((count / (stats.avgCount * 3)) * 100, 100)}%`,
-                            backgroundColor: isHigh ? '#f59e0b' : isLow ? '#ef4444' : '#00d992'
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
+      <Header />
+      {!openByte && <Hero />}
+      {!openByte && <SearchBar />}
+      <main>{tab === 'library' ? <Library /> : <Research />}</main>
+      <footer className="foot">
+        <div className="shell foot-inner">
+          <span>LinkVault — a Green Groove tool</span>
+          <span className="foot-meta">{stats.links} links · {stats.bytes} notes · nothing here is deleted by accident</span>
         </div>
-      )}
-
-      <div className="search-container">
-        <svg className="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="11" cy="11" r="8"/>
-          <path d="M21 21l-4.35-4.35"/>
-        </svg>
-        <input
-          type="text"
-          className="search-input"
-          placeholder="Search links..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
-      <main className="main">
-        {loading ? (
-          <div className="loading">Loading links...</div>
-        ) : filteredLinks.length === 0 ? (
-          <div className="empty">
-            {search ? 'No links match your search' : 'No links saved yet. Ask Jarvis to add some!'}
-          </div>
-        ) : (
-          <div className="links-list">
-            {filteredLinks.map((link, idx) => (
-              <a
-                key={idx}
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="link-card"
-              >
-                <div className="link-info">
-                  <div className="link-title">{link.title}</div>
-                  <div className="link-url">{link.url}</div>
-                  {link.desc && (
-                    <div className="link-desc">{link.desc.substring(0, 120)}...</div>
-                  )}
-                </div>
-                <div className="link-meta">
-                  <span className="link-date">{link.date}</span>
-                  <svg className="link-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M5 12h14M12 5l7 7-7 7"/>
-                  </svg>
-                </div>
-              </a>
-            ))}
-          </div>
-        )}
-      </main>
+      </footer>
     </div>
   )
 }
