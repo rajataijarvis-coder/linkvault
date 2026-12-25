@@ -9,3 +9,4 @@
 - [2026-08-28] https://github.com/wlsdks/ontology-atlas - Agent-native ontology workbench: markdown graph humans + agents read/write, MCP-native, blast radius
 - [2026-08-28] https://github.com/langchain-ai/openwiki - Auto-generate docs from code (shared 2026-07-12)
 - [2026-08-28] https://hermes-agent.nousresearch.com/docs/user-guide/features/kanban - Hermes Kanban docs (shared 2026-07-12)
+- [2026-12-25] https://github.com/NVIDIA/NOCA/tree/main - NVIDIA Open Computer Agent: computer-use agent + CLI, sandboxed target VMs, tool approvals, benchmarks
