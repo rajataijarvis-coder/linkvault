@@ -21,6 +21,7 @@ function renderMarkdown(md) {
   let list = null
   let para = []
   let code = null
+  let codeLang = 'text'
 
   const flushPara = () => {
     if (para.length) {
@@ -48,8 +49,9 @@ function renderMarkdown(md) {
       if (code === null) {
         flushAll()
         code = []
+        codeLang = (line.match(/^```(\w+)/) || [])[1] || 'text'
       } else {
-        out.push(`<pre><code>${escapeHtml(code.join('\n'))}</code></pre>`)
+        out.push(`<pre data-lang="${codeLang || 'text'}"><code>${escapeHtml(code.join('\n'))}</code></pre>`)
         code = null
       }
       continue
@@ -65,7 +67,31 @@ function renderMarkdown(md) {
     if (heading) {
       flushAll()
       const level = Math.min(heading[1].length + 1, 4) // # -> h2, ## -> h3, ### -> h4
-      out.push(`<h${level}>${inline(heading[2])}</h${level}>`)
+      const text = heading[2].replace(/\*\*/g, '')
+      out.push(`<h${level} id="${slugify(text)}">${inline(heading[2])}</h${level}>`)
+      continue
+    }
+
+    // tables: | a | b |  with a | --- | --- | separator
+    if (/^\|.*\|\s*$/.test(line)) {
+      flushAll()
+      const rows = []
+      let i = lines.indexOf(raw)
+      for (let j = i; j < lines.length; j++) {
+        const l = lines[j].trim()
+        if (!/^\|.*\|$/.test(l)) break
+        rows.push(l)
+      }
+      const cells = (r) => r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
+      const isSep = (r) => cells(r).every((c) => /^:?-{2,}:?$/.test(c))
+      const head = rows.length && !isSep(rows[0]) && cells(rows[0]).some((c) => c) ? cells(rows[0]) : null
+      const bodyRows = rows.filter((r) => !isSep(r)).slice(head ? 1 : 0)
+      const html =
+        (head ? `<thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead>` : '') +
+        `<tbody>${bodyRows.map((r) => `<tr>${cells(r).map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody>`
+      out.push(`<table>${html}</table>`)
+      // consume every line of the table so it cannot render twice
+      for (let k = 0; k < rows.length; k++) lines[i + k] = ''
       continue
     }
 
@@ -98,6 +124,13 @@ function renderMarkdown(md) {
 }
 
 /* -------------------------------------------------------------------- helpers */
+
+function slugify(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
 
 function domainOf(url) {
   try {
@@ -200,6 +233,29 @@ function App() {
     }
     return out
   }
+
+  useEffect(() => {
+    if (!byteBody) return
+    const pres = document.querySelectorAll('.prose pre')
+    pres.forEach((pre) => {
+      if (pre.querySelector('.copybtn')) return
+      const btn = document.createElement('button')
+      btn.className = 'copybtn'
+      btn.type = 'button'
+      btn.textContent = 'Copy'
+      btn.addEventListener('click', async () => {
+        const code = pre.querySelector('code')
+        try {
+          await navigator.clipboard.writeText(code ? code.innerText : '')
+          btn.textContent = 'Copied'
+          setTimeout(() => (btn.textContent = 'Copy'), 1400)
+        } catch {
+          btn.textContent = 'Select'
+        }
+      })
+      pre.appendChild(btn)
+    })
+  }, [byteBody])
 
   async function openByteDetail(byte) {
     setOpenByte(byte)
@@ -423,9 +479,24 @@ function App() {
   }
 
   function ByteReader() {
+    const toc = byteBody
+      ? [...byteBody.matchAll(/^(##|###)\s+(.+)$/gm)]
+          .filter((m) => !/^##\s+Step/gi.test(m[0]) || true)
+          .map((m) => ({ level: m[1].length, text: m[2].replace(/\*\*/g, '').trim() }))
+      : []
+
     return (
       <div className="shell">
         <button className="back" onClick={() => { setOpenByte(null); setByteBody('') }}>← Back to research</button>
+        <div className="reader-layout">
+        <aside className="toc">
+          <div className="toc-label">On this page</div>
+          {toc.map((h) => (
+            <a key={h.text} className={h.level === 3 ? 'toc-link sub' : 'toc-link'} href={`#${slugify(h.text)}`}>
+              {h.text}
+            </a>
+          ))}
+        </aside>
         <article className="reader">
           <div className="note-top">
             <span className={`verdict ${VERDICT_CLASS[openByte.verdict] || 'v-watch'}`}>{openByte.verdict || 'note'}</span>
@@ -449,6 +520,7 @@ function App() {
             <p className="empty">Loading…</p>
           )}
         </article>
+        </div>
       </div>
     )
   }

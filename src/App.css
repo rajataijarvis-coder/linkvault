@@ -515,3 +515,114 @@ main { min-height: 40vh; padding-bottom: 40px; }
   .reader h1 { font-size: 24px; }
   .tab { padding: 6px 9px; }
 }
+
+
+/* ------------------------------------------------ reader: toc, code, tables */
+
+.reader-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.toc {
+  position: sticky;
+  top: 74px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0;
+}
+
+.toc-label {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-bottom: 6px;
+}
+
+.toc-link {
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 3px 0;
+  border-left: 2px solid transparent;
+  padding-left: 9px;
+  line-height: 1.35;
+}
+
+.toc-link:hover { color: var(--ink); border-left-color: var(--accent-soft); }
+
+.toc-link.sub { padding-left: 18px; font-size: 11.5px; color: var(--faint); }
+
+.prose h2, .prose h3, .prose h4 { scroll-margin-top: 78px; }
+
+.prose pre { position: relative; padding-top: 30px; }
+
+.prose pre::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 8px;
+  left: 14px;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8a8a90;
+}
+
+.copybtn {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  appearance: none;
+  border: 1px solid #33333a;
+  background: #1b1b1f;
+  color: #cfcac1;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 5px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.copybtn:hover { background: #26262c; color: #fff; }
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+
+.prose th {
+  text-align: left;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  padding: 7px 10px 6px;
+  background: var(--paper);
+}
+
+.prose td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 10px;
+  vertical-align: top;
+}
+
+.prose td code { white-space: nowrap; }
+
+.prose tr:last-child td { border-bottom: none; }
+
+@media (max-width: 900px) {
+  .reader-layout { grid-template-columns: 1fr; }
+  .toc { display: none; }
+}
