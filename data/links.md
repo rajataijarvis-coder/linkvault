@@ -23,3 +23,4 @@
 - [2026-12-25] https://github.com/cursor/plugins/tree/main/pstack - pstack: anti-slop agent skills (poteto-mode, unslop), multi-model, Cursor + Claude Code, MIT
 - [2026-12-25] https://dev.to/composiodev/top-marketing-skills-for-claude-code-openclaw-hermes-1n59 - Composio: 10 marketing skills (GEO, SEO, ads audit, scraping, video, cold outreach) — assess for poisoning risk before adopting
 - [2026-12-26] https://github.com/NousResearch/hermes-official-plugins - Hermes official plugins repo: one directory per plugin, catalog-pinned, sparse clone installs only the one you ask for.
+- [2026-12-26] https://github.com/chatwoot/chatwoot - Chatwoot: self-hosted omni-channel support desk (MIT), Mail/Redis/Sidekiq stack, webhooks + API; candidate inbox layer for Trade Office reply triage.
