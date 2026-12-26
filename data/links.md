@@ -11,3 +11,15 @@
 - [2026-08-28] https://hermes-agent.nousresearch.com/docs/user-guide/features/kanban - Hermes Kanban docs (shared 2026-07-12)
 - [2026-12-25] https://github.com/NVIDIA/NOCA/tree/main - NVIDIA Open Computer Agent: computer-use agent + CLI, sandboxed target VMs, tool approvals, benchmarks
 - [2026-12-25] https://www.quicknode.com/blog/erc-8004-a-developers-guide-to-trustless-ai-agent-identity - ERC-8004 developer guide: trustless AI agent identity, reputation and validation onchain
+- [2026-12-25] https://github.com/warpdotdev/open-factory-spec - Open Factory Spec: declarative spec for software factories (workers, stages, automations, scorers, benchmarks)
+- [2026-12-25] https://github.com/warpdotdev/warp-factory-examples - Warp factory examples: copyable factory definitions (core blueprint, params, issue-to-PR), schema v1alpha1
+- [2026-12-25] https://github.com/affaan-m/ECC/blob/main/the-shortform-guide.md - ECC shortform guide: Claude Code skills, hooks, subagents, MCPs, plugins
+- [2026-12-25] https://github.com/ski043/marshal-factory-v2 - Software Factory V2: ticket→PR agents in Render sandboxes, live dashboard, HITL inbox, auto-merge with revert
+- [2026-12-25] https://github.com/michaelshimeles/rstack - rstack: agent skills + AGENTS.md workflow (worktrees, service layer, evidence, Greptile 5/5 loop); check licensing
+- [2026-12-25] https://github.com/MachineWisdomAI/hermes-helmet - Hermes Helmet: Hermes-based software factory, separate worker GitHub identity, authority policy, kanban, authorised merge
+- [2026-12-25] https://github.com/zazencodes/zazencodes-season-3/tree/main/src/hermes-software-factory - Hermes software factory skill: labelled GitHub issues → spec → build → validate → PR, never merges
+- [2026-12-25] https://github.com/ski043/marshal-factory - marshal-factory: Linear→PR factory on T3 Code + PStack + Modal, supervision panel, confidence-gated merge
+- [2026-12-25] https://github.com/pingdotgg/t3code - T3 Code: MIT agent control plane (desktop/web/mobile), worktree threads, remote approvals; rebrandable
+- [2026-12-25] https://github.com/cursor/plugins/tree/main/pstack - pstack: anti-slop agent skills (poteto-mode, unslop), multi-model, Cursor + Claude Code, MIT
+- [2026-12-25] https://dev.to/composiodev/top-marketing-skills-for-claude-code-openclaw-hermes-1n59 - Composio: 10 marketing skills (GEO, SEO, ads audit, scraping, video, cold outreach) — assess for poisoning risk before adopting
+- [2026-12-26] https://github.com/NousResearch/hermes-official-plugins - Hermes official plugins repo: one directory per plugin, catalog-pinned, sparse clone installs only the one you ask for.
