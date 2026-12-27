@@ -24,3 +24,4 @@
 - [2026-12-25] https://dev.to/composiodev/top-marketing-skills-for-claude-code-openclaw-hermes-1n59 - Composio: 10 marketing skills (GEO, SEO, ads audit, scraping, video, cold outreach) — assess for poisoning risk before adopting
 - [2026-12-26] https://github.com/NousResearch/hermes-official-plugins - Hermes official plugins repo: one directory per plugin, catalog-pinned, sparse clone installs only the one you ask for.
 - [2026-12-26] https://github.com/chatwoot/chatwoot - Chatwoot: self-hosted omni-channel support desk (MIT), Mail/Redis/Sidekiq stack, webhooks + API; candidate inbox layer for Trade Office reply triage.
+- [2026-12-27] https://github.com/pingdotgg/t3os - t3os: Theo's headless Ubuntu 26.04 agent OS for a spare x86 PC; wipes disk, agent-first (passwordless sudo, key-only SSH), alpha 0.0.8, no ARM/encryption/rollback. Not installed.
