@@ -255,6 +255,14 @@ function App() {
       })
       pre.appendChild(btn)
     })
+
+    document.querySelectorAll('.prose table').forEach((table) => {
+      if (table.parentElement?.classList.contains('tablewrap')) return
+      const wrap = document.createElement('div')
+      wrap.className = 'tablewrap'
+      table.parentNode.insertBefore(wrap, table)
+      wrap.appendChild(table)
+    })
   }, [byteBody])
 
   async function openByteDetail(byte) {
