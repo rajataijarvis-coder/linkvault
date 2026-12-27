@@ -1,4 +1,7 @@
 ---
+published: true
+published_at: 2026-12-27
+published_url: https://linkvault-five-alpha.vercel.app
 title: Cloudroom — harness-agnostic cloud sandboxes with session teleport
 url: https://github.com/davidondrej/cloudroom
 type: repo
