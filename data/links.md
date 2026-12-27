@@ -28,3 +28,4 @@
 - [2026-12-27] https://shipwrightharness.com/ - Shipwright (App Vitals, MIT): software factory as a Claude Code plugin + self-hosted cloud agent; 11 cron jobs, metrics, tests-before-code, one PR per task. Claude Code-native, not Hermes/OpenCode. Not installed.
 
 - [2026-12-27] https://github.com/davidondrej/cloudroom - Cloudroom (Apache 2.0): any coding harness (Claude Code, Codex, Pi, OpenCode) in its own cloud sandbox with session teleport Mac<->cloud; Rust core next to the agent; self-host Ubuntu 24.04. No Hermes adapter yet. Not installed.
+- [2026-12-27] https://github.com/warmbly/warmbly - Warmbly (Apache 2.0, Go): self-hosted cold-email platform with warmup, campaigns, unified inbox and CRM; control plane + worker fleet, sends via your own mailboxes, REST API + webhooks. Candidate sending rail for the marketing factory. Not installed.

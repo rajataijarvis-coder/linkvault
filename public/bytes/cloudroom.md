@@ -246,7 +246,7 @@ KillMode=control-group
 1
 ```
 
-The single grep hit is `sandbox-start.sh` bind-mounting a folder over `/tmp`. There is no namespace, seccomp or landlock for agents anywhere in the core, which is why the next table matters.
+The single grep hit is `sandbox-start.sh`, and it is not a boundary: `unshare --mount`, gated on `CLOUDROOM_DISK_TMP=1`, only binds a folder over `/tmp` so writes are counted on the monitored filesystem. There is no PID, net or user namespace, no seccomp and no landlock anywhere in the core, which is why the next table matters.
 
 What actually bounds an agent:
 
@@ -376,11 +376,11 @@ The fit test is ggt-fleet: one Hermes agent per client, on a server in the clien
 | One sandbox per thread | no | no, as a density model |
 | Mac to cloud duality, GPUs, computer use | no | no |
 
-**Idea one to steal: the receipt.** Every command is a durable fsynced receipt moving `accepted` to `delivered` to `completed`, `interrupted`, `failed`, `unknown` or `unknown_after_restart`, and uncertain work is never resent. ggt-fleet's quote and invoice jobs need exactly that terminal `unknown` state and a human in front of it. Their one-line rule is the one to put in the spec: the system that cannot tell whether it sent the invoice must stop, not retry.
+**Idea one to steal: the receipt.** Every command is a durable fsynced receipt moving `accepted` to `delivered`, then ending as `completed`, `interrupted`, `cancelled`, `failed`, `unknown` or `unknown_after_restart`, and uncertain work is never resent. ggt-fleet's quote and invoice jobs need exactly that terminal `unknown` state and a human in front of it. Their one-line rule is the one to put in the spec: the system that cannot tell whether it sent the invoice must stop, not retry.
 
-**Idea two to steal: the credential boundary.** The core never holds what the agent uses to think. Logins are exchanged on the box, the API returns status and sign-in links and never tokens, and neither the API token nor admin environment variables are inherited by the harness. ggt-fleet currently posts the model key through the control plane and drops it afterwards; the stronger rule is that the plane never has it to drop.
+**Idea two to steal: the credential boundary.** The core never holds what the agent uses to think: `setup.md` says "Do not put inference credentials in the service environment", logins are exchanged on the VM, the API returns status and sign-in links and "never tokens", and neither the API token nor administrative environment variables are inherited by the harness. The honest caveat is in `harnesses.md`: harness credentials are available to that agent account, so this separates the control plane from the box, not the agent from its own tools. ggt-fleet currently posts the model key through the control plane and drops it afterwards; the stronger rule is that the plane never has it to drop.
 
-On density: one sandbox per thread is a better model for one developer's parallel work, not for trade-firm data. Tenancy there is the client, and a per-thread sandbox inside one client's box buys nothing legally while costing a core process and a workspace copy per thread. Keep one server per client. Take their per-job receipt, not their per-thread sandbox.
+On density: one sandbox per thread is a better model for one developer's parallel work, not for trade-firm data. The docs concede the point themselves — `setup.md` lists "one isolated sandbox per thread" as a cloud-only feature and then says "Here, every thread shares one machine, so use it for one trusted user". Tenancy for a trade firm is the client, and a per-thread sandbox inside one client's box buys nothing legally while costing a core process and a workspace copy per thread. Keep one server per client. Take their per-job receipt, not their per-thread sandbox.
 
 Worth a spike, not an adoption: run `install.sh` on a disposable Ubuntu 24.04 box, point the app at it, and see whether replacing a per-client gateway with core plus a token is less work than the console we have. That test is what this note did not do.
 
@@ -406,6 +406,11 @@ Commands run, in order, on this machine (Mac mini, Darwin arm64, macOS 26.7.3, 2
 - `grep -rn 'unshare\|seccomp\|landlock\|bubblewrap' core/ --include='*.rs' --include='*.sh' | wc -l` → `1`, the `/tmp` bind-mount in `sandbox-start.sh`
 - `sed -n '61,94p' core/src/session/teleport.rs | grep -v '///'` → the `Manifest` struct
 - `sed -n '22,25p' core/install/install.sh` and `sed -n '95,101p' core/install/install.sh` → the four preconditions and the `core.env` heredoc
+- `sed -n '18,30p' core/install/install.sh` → the four preconditions, plus the Ubuntu 24.04 warning that it is the only tested release
+- `grep -n '9840\|tailscale' core/docs/setup.md` → loopback listen, `tailscale serve --bg 9840`, "Never use `tailscale funnel`"
+- `grep -n 'accepted' core/docs/api.md` → the receipt line with all seven terminal states
+- `grep -n 'cloudroom-agent' core/install/install.sh` → `useradd … cloudroom-agent`, one account for every thread
+- `grep -n 'one trusted user' core/docs/setup.md` → "every thread shares one machine, so use it for one trusted user"
 - `grep -c 'name: "' gui/apps/server/src/services/system/telemetry.ts` → `38`
 - `grep -n 'export const DO_NOT_TRACK_ENV' gui/packages/config/src/env-vars.ts` → line 285
 - `wc -l core/src/runtime/hermes.rs` → `1484`
