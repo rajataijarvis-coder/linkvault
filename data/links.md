@@ -26,3 +26,5 @@
 - [2026-12-26] https://github.com/chatwoot/chatwoot - Chatwoot: self-hosted omni-channel support desk (MIT), Mail/Redis/Sidekiq stack, webhooks + API; candidate inbox layer for Trade Office reply triage.
 - [2026-12-27] https://github.com/pingdotgg/t3os - t3os: Theo's headless Ubuntu 26.04 agent OS for a spare x86 PC; wipes disk, agent-first (passwordless sudo, key-only SSH), alpha 0.0.8, no ARM/encryption/rollback. Not installed.
 - [2026-12-27] https://shipwrightharness.com/ - Shipwright (App Vitals, MIT): software factory as a Claude Code plugin + self-hosted cloud agent; 11 cron jobs, metrics, tests-before-code, one PR per task. Claude Code-native, not Hermes/OpenCode. Not installed.
+
+- [2026-12-27] https://github.com/davidondrej/cloudroom - Cloudroom (Apache 2.0): any coding harness (Claude Code, Codex, Pi, OpenCode) in its own cloud sandbox with session teleport Mac<->cloud; Rust core next to the agent; self-host Ubuntu 24.04. No Hermes adapter yet. Not installed.
