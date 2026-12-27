@@ -25,3 +25,4 @@
 - [2026-12-26] https://github.com/NousResearch/hermes-official-plugins - Hermes official plugins repo: one directory per plugin, catalog-pinned, sparse clone installs only the one you ask for.
 - [2026-12-26] https://github.com/chatwoot/chatwoot - Chatwoot: self-hosted omni-channel support desk (MIT), Mail/Redis/Sidekiq stack, webhooks + API; candidate inbox layer for Trade Office reply triage.
 - [2026-12-27] https://github.com/pingdotgg/t3os - t3os: Theo's headless Ubuntu 26.04 agent OS for a spare x86 PC; wipes disk, agent-first (passwordless sudo, key-only SSH), alpha 0.0.8, no ARM/encryption/rollback. Not installed.
+- [2026-12-27] https://shipwrightharness.com/ - Shipwright (App Vitals, MIT): software factory as a Claude Code plugin + self-hosted cloud agent; 11 cron jobs, metrics, tests-before-code, one PR per task. Claude Code-native, not Hermes/OpenCode. Not installed.
